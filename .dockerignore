@@ -1,0 +1,13 @@
+*
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!web/
+!web/**
+!package.json
+!package-lock.json
+!tsconfig.json
+!go.mod
+!go.sum
+!main.go

@@ -1,0 +1,63 @@
+name: driftlab
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${DRIFTLAB_PORT:-8787}:8787"
+    environment:
+      DRIFTLAB_STORAGE: stack
+      DRIFTLAB_API_KEY: ${DRIFTLAB_API_KEY:-}
+      DRIFTLAB_MODEL: ${DRIFTLAB_MODEL:-gpt-4o-mini}
+      DRIFTLAB_BASE_URL: ${DRIFTLAB_BASE_URL:-https://api.openai.com/v1}
+      MYSQL_DSN: "driftlab:demo-local@tcp(mysql:3306)/driftlab?charset=utf8mb4&timeout=5s&readTimeout=10s&writeTimeout=10s"
+      REDIS_ADDR: redis:6379
+      AMQP_URL: amqp://driftlab:demo-local@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: on-failure:5
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: driftlab
+      MYSQL_USER: driftlab
+      MYSQL_PASSWORD: demo-local
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysql", "-h127.0.0.1", "-udriftlab", "-pdemo-local", "driftlab", "-e", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    hostname: driftlab-queue
+    environment:
+      RABBITMQ_DEFAULT_USER: driftlab
+      RABBITMQ_DEFAULT_PASS: demo-local
+    volumes:
+      - queue:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 6s
+      timeout: 10s
+      retries: 25
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db:
+  queue:

@@ -1,0 +1,41 @@
+name: Verify
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build, test and replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: go test ./...
+      - run: go vet ./...
+      - name: Start isolated demo stack
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: Check the API end to end without a model key
+        run: |
+          curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:8787/api/config
+          npm run test:api
+      - name: Tear down the test stack
+        if: always()
+        run: docker compose down -v
